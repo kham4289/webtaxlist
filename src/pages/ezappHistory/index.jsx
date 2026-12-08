@@ -188,9 +188,85 @@ export default function EzappHistory() {
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <Box sx={{ p: { xs: 1, md: 2 } }}>
-        <Typography variant="h5" fontWeight="bold" mb={2}>
-          ປະຫວັດການເຄື່ອນໄຫວເບີ {EZAPP_MASTER_SIM}
-        </Typography>
+        {/* Title (left) and transfer period (right) on one line */}
+        <Stack
+          direction={{ xs: "column", lg: "row" }}
+          justifyContent="space-between"
+          alignItems={{ xs: "flex-start", lg: "center" }}
+          spacing={2}
+          mb={2}
+        >
+          <Typography variant="h5" fontWeight="bold">
+            ປະຫວັດການເຄື່ອນໄຫວເບີ {EZAPP_MASTER_SIM}
+          </Typography>
+
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            alignItems={{ xs: "flex-start", md: "center" }}
+            spacing={2}
+          >
+            <Typography fontWeight="bold">ໄລຍະເວລາການໂອນ:</Typography>
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={transferMode}
+              onChange={(event, mode) => mode && setTransferMode(mode)}
+              sx={{
+                backgroundColor: "#fff",
+                "& .MuiToggleButton-root": { color: "#000", fontSize: 15, px: 2 },
+                "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": {
+                  backgroundColor: color.BASE,
+                  fontWeight: "bold",
+                },
+              }}
+            >
+              <ToggleButton value="year">ປີ</ToggleButton>
+              <ToggleButton value="month">ເດືອນ</ToggleButton>
+              <ToggleButton value="range">ຊ່ວງວັນທີ</ToggleButton>
+            </ToggleButtonGroup>
+
+            {transferMode === "year" && (
+              <DatePicker
+                label="ເລືອກປີ"
+                views={["year"]}
+                value={transferPeriod.year}
+                onChange={setPeriod("year")}
+                {...pickerProps}
+              />
+            )}
+            {transferMode === "month" && (
+              <DatePicker
+                label="ເລືອກເດືອນ"
+                views={["year", "month"]}
+                openTo="month"
+                format="MM/YYYY"
+                value={transferPeriod.month}
+                onChange={setPeriod("month")}
+                {...pickerProps}
+              />
+            )}
+            {transferMode === "range" && (
+              <>
+                <DatePicker
+                  label="ຈາກວັນທີ"
+                  format="DD/MM/YYYY"
+                  value={transferPeriod.from}
+                  maxDate={isValidDate(transferPeriod.to) ? transferPeriod.to : undefined}
+                  onChange={setPeriod("from")}
+                  {...pickerProps}
+                />
+                <DatePicker
+                  label="ຫາວັນທີ"
+                  format="DD/MM/YYYY"
+                  value={transferPeriod.to}
+                  minDate={isValidDate(transferPeriod.from) ? transferPeriod.from : undefined}
+                  onChange={setPeriod("to")}
+                  {...pickerProps}
+                />
+              </>
+            )}
+          </Stack>
+        </Stack>
 
         {/* Summary cards */}
         <Grid container spacing={2}>
@@ -219,75 +295,6 @@ export default function EzappHistory() {
             />
           </Grid>
         </Grid>
-
-        {/* Transfer period */}
-        <Stack
-          direction={{ xs: "column", md: "row" }}
-          alignItems={{ xs: "flex-start", md: "center" }}
-          spacing={2}
-          mt={2}
-        >
-          <Typography fontWeight="bold">ໄລຍະເວລາການໂອນ:</Typography>
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            value={transferMode}
-            onChange={(event, mode) => mode && setTransferMode(mode)}
-            sx={{
-              backgroundColor: "#fff",
-              "& .MuiToggleButton-root": { color: "#000", fontSize: 15, px: 2 },
-              "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": {
-                backgroundColor: color.BASE,
-                fontWeight: "bold",
-              },
-            }}
-          >
-            <ToggleButton value="year">ປີ</ToggleButton>
-            <ToggleButton value="month">ເດືອນ</ToggleButton>
-            <ToggleButton value="range">ຊ່ວງວັນທີ</ToggleButton>
-          </ToggleButtonGroup>
-
-          {transferMode === "year" && (
-            <DatePicker
-              label="ເລືອກປີ"
-              views={["year"]}
-              value={transferPeriod.year}
-              onChange={setPeriod("year")}
-              {...pickerProps}
-            />
-          )}
-          {transferMode === "month" && (
-            <DatePicker
-              label="ເລືອກເດືອນ"
-              views={["year", "month"]}
-              openTo="month"
-              format="MM/YYYY"
-              value={transferPeriod.month}
-              onChange={setPeriod("month")}
-              {...pickerProps}
-            />
-          )}
-          {transferMode === "range" && (
-            <>
-              <DatePicker
-                label="ຈາກວັນທີ"
-                format="DD/MM/YYYY"
-                value={transferPeriod.from}
-                maxDate={isValidDate(transferPeriod.to) ? transferPeriod.to : undefined}
-                onChange={setPeriod("from")}
-                {...pickerProps}
-              />
-              <DatePicker
-                label="ຫາວັນທີ"
-                format="DD/MM/YYYY"
-                value={transferPeriod.to}
-                minDate={isValidDate(transferPeriod.from) ? transferPeriod.from : undefined}
-                onChange={setPeriod("to")}
-                {...pickerProps}
-              />
-            </>
-          )}
-        </Stack>
 
         {/* Recharge history */}
         <Section
