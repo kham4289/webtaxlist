@@ -15,6 +15,7 @@ import GetByManual from "./pages/allTaxList/GetByManual";
 import GetBysun from "./pages/allTaxList/GetBysun";
 import Get_cbs from "./pages/CBS/get_cbs";
 import Report from "./pages/salesListing/";
+import EzappHistory from "./pages/ezappHistory";
 
 function App() {
   return (
@@ -33,6 +34,7 @@ function App() {
             <Route path={`${route.GETBY_SUN}`} element={<GetBysun/>} />
             <Route path={`${route.GET_CBS}`} element={<Get_cbs/>} />
             <Route path={route.SALES_LISTING_REPORT} element={<Report />} />
+            <Route path={route.EZAPP_HISTORY} element={<EzappHistory />} />
           </Route>
         </Routes>
       </BrowserRouter>

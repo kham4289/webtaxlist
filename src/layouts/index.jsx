@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import Toolbar from "@mui/material/Toolbar";
 import Button from "@mui/material/Button";
 import { Outlet } from "react-router-dom";
-import { color, route } from "../constants";
+import { color, route, EZAPP_MASTER_SIM } from "../constants";
 import { Menu, MenuItem } from "@mui/material";
 import { Container, Stack } from "@mui/system";
 import { useNavigate } from "react-router-dom";
@@ -156,6 +156,15 @@ export default function TopBar() {
                   }}
                 >
                   Sales
+                </Button>
+                <Button
+                  color="inherit"
+                  sx={{ ...btn }}
+                  onClick={() => {
+                    navigate(route.EZAPP_HISTORY);
+                  }}
+                >
+                  ປະຫວັດການເຄື່ອນໄຫວເບີ {EZAPP_MASTER_SIM}
                 </Button>
               </Box>
               {/* <Button color="inherit">Login</Button> */}

@@ -16,7 +16,10 @@ export const route = {
   GETBY_MANUAL: "/Manual",
   GET_CBS: "/cbs",
   SALES_LISTING_REPORT: "/salesListing/",
+  EZAPP_HISTORY: "/ezappHistory",
 };
+
+export const EZAPP_MASTER_SIM = "2077882489";
 
 export const color = {
   BASE: "#FCDE13",
