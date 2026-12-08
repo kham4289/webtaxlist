@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import Toolbar from "@mui/material/Toolbar";
 import Button from "@mui/material/Button";
 import { Outlet } from "react-router-dom";
-import { color, route, EZAPP_MASTER_SIM } from "../constants";
+import { color, route, EZAPP_MASTER_SIM, MASTERSIM_BANK_CHECK_URL } from "../constants";
 import { Menu, MenuItem } from "@mui/material";
 import { Container, Stack } from "@mui/system";
 import { useNavigate } from "react-router-dom";
@@ -28,6 +28,7 @@ export default function TopBar() {
   const btn = {
     fontSize: "16px",
     color: "black",
+    whiteSpace: "nowrap",
     "&:hover": {
       backgroundColor: "#fff",
     },
@@ -47,8 +48,9 @@ export default function TopBar() {
                 sx={{
                   flexGrow: 1,
                   display: "flex",
-                  marginLeft: "5%",
-                  columnGap: "20px",
+                  flexWrap: "wrap",
+                  marginLeft: "3%",
+                  columnGap: "8px",
                 }}
               >
                 <Button
@@ -165,6 +167,16 @@ export default function TopBar() {
                   }}
                 >
                   ປະຫວັດການເຄື່ອນໄຫວເບີ {EZAPP_MASTER_SIM}
+                </Button>
+                <Button
+                  color="inherit"
+                  sx={{ ...btn }}
+                  component="a"
+                  href={MASTERSIM_BANK_CHECK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  ກວດສອບເງິນ mastersim ຂອງທະນາຄານ
                 </Button>
               </Box>
               {/* <Button color="inherit">Login</Button> */}

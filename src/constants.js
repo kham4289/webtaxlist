@@ -21,6 +21,9 @@ export const route = {
 
 export const EZAPP_MASTER_SIM = "2077882489";
 
+// External website for checking the bank's master SIM money (menu link only).
+export const MASTERSIM_BANK_CHECK_URL = "http://172.28.17.137:6789/";
+
 export const color = {
   BASE: "#FCDE13",
 };
