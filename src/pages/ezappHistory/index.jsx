@@ -2,8 +2,11 @@ import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { NumericFormat } from "react-number-format";
+import * as XLSX from "xlsx";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import {
   Box,
+  Button,
   Chip,
   CircularProgress,
   Grid,
@@ -27,14 +30,18 @@ import {
   getBalance,
   getCreditLogs,
   getRecharges,
+  getTransferLogs,
   getTransfers,
 } from "../../services/ezapp.services";
+import { toast } from "react-toastify";
 
 const ERROR_TEXT = "ໂຫຼດຂໍ້ມູນບໍ່ສຳເລັດ";
 const EMPTY_TEXT = "ບໍ່ມີຂໍ້ມູນ";
 
 const headCell = { backgroundColor: color.BASE, fontWeight: "bold", whiteSpace: "nowrap" };
 const pickerProps = { slotProps: { textField: { size: "small" } }, sx: { minWidth: 180 } };
+// Slightly narrower so the title, period and export button fit on one line.
+const headerPickerProps = { ...pickerProps, sx: { width: 160 } };
 
 const isValidDate = (date) => Boolean(date && date.isValid());
 
@@ -67,7 +74,54 @@ const buildTransferParams = (mode, period) => {
   return params;
 };
 
+// The transfer-logs API needs both from and to, so year/month become their first and last day.
+const toLogRange = (mode, period) => {
+  if (mode === "year" && isValidDate(period.year)) {
+    return { from: period.year.startOf("year"), to: period.year.endOf("year") };
+  }
+  if (mode === "month" && isValidDate(period.month)) {
+    return { from: period.month.startOf("month"), to: period.month.endOf("month") };
+  }
+  if (mode === "range" && isValidDate(period.from)) {
+    return { from: period.from, to: isValidDate(period.to) ? period.to : period.from };
+  }
+  return null;
+};
+
+const isSuccess = (row) => Number(row.RCODE) === 100;
+
 const isFirstLoad = (query) => query.isFetching && query.data === undefined;
+
+// Saves rows (arrays of cells) as an .xlsx file.
+// Number cells in moneyCols get a thousands separator in Excel (54,000,000).
+const downloadExcel = ({ rows, moneyCols = [], colWidths = [], sheetName, file }) => {
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  sheet["!cols"] = colWidths.map((wch) => ({ wch }));
+  rows.forEach((row, r) => {
+    moneyCols.forEach((c) => {
+      const cell = sheet[XLSX.utils.encode_cell({ r, c })];
+      if (cell && cell.t === "n") cell.z = "#,##0";
+    });
+  });
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, sheetName);
+  XLSX.writeFile(book, file);
+};
+
+function ExportButton({ onClick, disabled, loading = false }) {
+  return (
+    <Button
+      variant="contained"
+      color="success"
+      startIcon={loading ? <CircularProgress size={18} color="inherit" /> : <FileDownloadIcon />}
+      onClick={onClick}
+      disabled={disabled || loading}
+      sx={{ whiteSpace: "nowrap" }}
+    >
+      Export Excel
+    </Button>
+  );
+}
 
 function SummaryCard({ label, query, value, unit }) {
   let content;
@@ -185,27 +239,122 @@ export default function EzappHistory() {
   const rechargeTotal = recharges.reduce((sum, row) => sum + (Number(row.AMOUNT) || 0), 0);
   const creditLogs = creditQuery.data ?? [];
 
+  const [exportingTransfers, setExportingTransfers] = useState(false);
+  const transferLogRange = toLogRange(transferMode, transferPeriod);
+
+  // Fetched only on click: a whole year can be many rows.
+  const exportTransfers = async () => {
+    if (!transferLogRange) return;
+    const from = transferLogRange.from.format("YYYYMMDD");
+    const to = transferLogRange.to.format("YYYYMMDD");
+    setExportingTransfers(true);
+    try {
+      const logs = await getTransferLogs(from, to);
+      if (logs.length === 0) {
+        toast.info(EMPTY_TEXT);
+        return;
+      }
+      const ok = logs.filter(isSuccess);
+      const failed = logs.filter((row) => !isSuccess(row));
+      const sum = (rows) => rows.reduce((total, row) => total + (Number(row.AMOUNT) || 0), 0);
+      const fromText = transferLogRange.from.format("DD/MM/YYYY");
+      const toText = transferLogRange.to.format("DD/MM/YYYY");
+
+      downloadExcel({
+        sheetName: "ປະຫວັດການໂອນ",
+        file: `transfer_${EZAPP_MASTER_SIM}_${from}-${to}.xlsx`,
+        colWidths: [6, 18, 14, 14, 16, 16, 18, 8],
+        moneyCols: [3, 4, 5],
+        rows: [
+          [`ປະຫວັດການໂອນ ເບີ ${EZAPP_MASTER_SIM} ວັນທີ ${fromText} - ${toText}`],
+          [],
+          ["ລ/ດ", "ວັນທີ-ເວລາ", "ເບີຮັບ", "ຈຳນວນເງິນ", "ຍອດກ່ອນໂອນ", "ຍອດຫຼັງໂອນ", "ສະຖານະ", "RCODE"],
+          ...logs.map((row, index) => [
+            index + 1,
+            formatDateTime(row.created_at),
+            row.TELEPHONE || "-",
+            Number(row.AMOUNT) || 0,
+            Number(row.CREDITE_B) || 0,
+            Number(row.CREDITE_F) || 0,
+            row.RESULTDESC || "-",
+            row.RCODE ?? "-",
+          ]),
+          [],
+          // Matches the cards: they count successful transfers only.
+          ["", "ໂອນສຳເລັດ", `${ok.length} ຄັ້ງ`, sum(ok)],
+          ...(failed.length > 0 ? [["", "ໂອນບໍ່ສຳເລັດ", `${failed.length} ຄັ້ງ`, sum(failed)]] : []),
+        ],
+      });
+    } catch (error) {
+      console.error(error);
+      toast.error(ERROR_TEXT);
+    } finally {
+      setExportingTransfers(false);
+    }
+  };
+
+  const exportRecharges = () =>
+    downloadExcel({
+      sheetName: "ປະຫວັດການເຕີມເງິນ",
+      file: `recharge_${EZAPP_MASTER_SIM}_${rechargeKey}.xlsx`,
+      colWidths: [6, 18, 14, 16, 16, 14],
+      moneyCols: [2],
+      rows: [
+        [`ປະຫວັດການເຕີມເງິນ ເບີ ${EZAPP_MASTER_SIM} ເດືອນ ${rechargeMonth.format("MM/YYYY")}`],
+        [],
+        ["ລ/ດ", "ວັນທີ-ເວລາ", "ຈຳນວນເງິນ", "ຜູ້ເຕີມ", "ສະຖານະ", "ເອກະສານ"],
+        ...recharges.map((row, index) => [
+          index + 1,
+          formatDateTime(row.CDATE),
+          Number(row.AMOUNT) || 0,
+          row.User_rechagre || "-",
+          row.Status || "-",
+          fileName(row.documentdetail),
+        ]),
+        ["", "ລວມ", rechargeTotal],
+      ],
+    });
+
+  const exportCreditLogs = () =>
+    downloadExcel({
+      sheetName: "ປະຫວັດເຄຣດິດ",
+      file: `credit_logs_${EZAPP_MASTER_SIM}_${dayjs().format("YYYYMMDD")}.xlsx`,
+      colWidths: [6, 18, 14],
+      moneyCols: [2],
+      rows: [
+        [`ປະຫວັດເຄຣດິດ ເບີ ${EZAPP_MASTER_SIM}`],
+        [],
+        ["ລ/ດ", "ວັນທີ-ເວລາ", "ຈຳນວນ"],
+        ...creditLogs.map((row, index) => [
+          index + 1,
+          formatDateTime(row.Cdate),
+          Number(row.Balance) || 0,
+        ]),
+      ],
+    });
+
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <Box sx={{ p: { xs: 1, md: 2 } }}>
         {/* Title (left) and transfer period (right) on one line */}
+        {/* When the line is too narrow, the whole period group moves under the title. */}
         <Stack
-          direction={{ xs: "column", lg: "row" }}
+          direction="row"
+          flexWrap="wrap"
+          useFlexGap
           justifyContent="space-between"
-          alignItems={{ xs: "flex-start", lg: "center" }}
+          alignItems="center"
           spacing={2}
           mb={2}
         >
-          <Typography variant="h5" fontWeight="bold">
+          <Typography variant="h5" fontWeight="bold" whiteSpace="nowrap">
             ປະຫວັດການເຄື່ອນໄຫວເບີ {EZAPP_MASTER_SIM}
           </Typography>
 
-          <Stack
-            direction={{ xs: "column", md: "row" }}
-            alignItems={{ xs: "flex-start", md: "center" }}
-            spacing={2}
-          >
-            <Typography fontWeight="bold">ໄລຍະເວລາການໂອນ:</Typography>
+          <Stack direction="row" flexWrap="wrap" useFlexGap alignItems="center" spacing={2}>
+            <Typography fontWeight="bold" whiteSpace="nowrap">
+              ໄລຍະເວລາການໂອນ:
+            </Typography>
             <ToggleButtonGroup
               size="small"
               exclusive
@@ -213,7 +362,7 @@ export default function EzappHistory() {
               onChange={(event, mode) => mode && setTransferMode(mode)}
               sx={{
                 backgroundColor: "#fff",
-                "& .MuiToggleButton-root": { color: "#000", fontSize: 15, px: 2 },
+                "& .MuiToggleButton-root": { color: "#000", fontSize: 15, px: 2, whiteSpace: "nowrap" },
                 "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": {
                   backgroundColor: color.BASE,
                   fontWeight: "bold",
@@ -231,7 +380,7 @@ export default function EzappHistory() {
                 views={["year"]}
                 value={transferPeriod.year}
                 onChange={setPeriod("year")}
-                {...pickerProps}
+                {...headerPickerProps}
               />
             )}
             {transferMode === "month" && (
@@ -242,7 +391,7 @@ export default function EzappHistory() {
                 format="MM/YYYY"
                 value={transferPeriod.month}
                 onChange={setPeriod("month")}
-                {...pickerProps}
+                {...headerPickerProps}
               />
             )}
             {transferMode === "range" && (
@@ -253,7 +402,7 @@ export default function EzappHistory() {
                   value={transferPeriod.from}
                   maxDate={isValidDate(transferPeriod.to) ? transferPeriod.to : undefined}
                   onChange={setPeriod("from")}
-                  {...pickerProps}
+                  {...headerPickerProps}
                 />
                 <DatePicker
                   label="ຫາວັນທີ"
@@ -261,10 +410,15 @@ export default function EzappHistory() {
                   value={transferPeriod.to}
                   minDate={isValidDate(transferPeriod.from) ? transferPeriod.from : undefined}
                   onChange={setPeriod("to")}
-                  {...pickerProps}
+                  {...headerPickerProps}
                 />
               </>
             )}
+            <ExportButton
+              onClick={exportTransfers}
+              disabled={!transferLogRange}
+              loading={exportingTransfers}
+            />
           </Stack>
         </Stack>
 
@@ -300,15 +454,18 @@ export default function EzappHistory() {
         <Section
           title="ປະຫວັດການເຕີມເງິນ"
           action={
-            <DatePicker
-              label="ເລືອກເດືອນ"
-              views={["year", "month"]}
-              openTo="month"
-              format="MM/YYYY"
-              value={rechargeMonth}
-              onChange={setRechargeMonth}
-              {...pickerProps}
-            />
+            <Stack direction="row" spacing={2} alignItems="center">
+              <DatePicker
+                label="ເລືອກເດືອນ"
+                views={["year", "month"]}
+                openTo="month"
+                format="MM/YYYY"
+                value={rechargeMonth}
+                onChange={setRechargeMonth}
+                {...pickerProps}
+              />
+              <ExportButton onClick={exportRecharges} disabled={recharges.length === 0} />
+            </Stack>
           }
         >
           <TableContainer>
@@ -360,7 +517,10 @@ export default function EzappHistory() {
         </Section>
 
         {/* Credit logs */}
-        <Section title="ປະຫວັດເຄຣດິດ">
+        <Section
+          title="ປະຫວັດເຄຣດິດ"
+          action={<ExportButton onClick={exportCreditLogs} disabled={creditLogs.length === 0} />}
+        >
           <TableContainer>
             <Table size="small">
               <TableHead>
