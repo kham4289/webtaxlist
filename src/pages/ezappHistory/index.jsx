@@ -263,26 +263,27 @@ export default function EzappHistory() {
       downloadExcel({
         sheetName: "ປະຫວັດການໂອນ",
         file: `transfer_${EZAPP_MASTER_SIM}_${from}-${to}.xlsx`,
-        colWidths: [6, 18, 14, 14, 16, 16, 18, 8],
-        moneyCols: [3, 4, 5],
+        colWidths: [14, 14, 14, 8, 18, 14, 14, 18],
+        moneyCols: [1, 5, 6],
         rows: [
           [`ປະຫວັດການໂອນ ເບີ ${EZAPP_MASTER_SIM} ວັນທີ ${fromText} - ${toText}`],
           [],
-          ["ລ/ດ", "ວັນທີ-ເວລາ", "ເບີຮັບ", "ຈຳນວນເງິນ", "ຍອດກ່ອນໂອນ", "ຍອດຫຼັງໂອນ", "ສະຖານະ", "RCODE"],
-          ...logs.map((row, index) => [
-            index + 1,
-            formatDateTime(row.created_at),
-            row.TELEPHONE || "-",
+          // Same column order as the transfer-logs API fields.
+          ["MSISDN", "AMOUNT", "TELEPHONE", "RCODE", "RESULTDESC", "CREDITE_B", "CREDITE_F", "created_at"],
+          ...logs.map((row) => [
+            row.MSISDN || "-",
             Number(row.AMOUNT) || 0,
+            row.TELEPHONE || "-",
+            row.RCODE ?? "-",
+            row.RESULTDESC || "-",
             Number(row.CREDITE_B) || 0,
             Number(row.CREDITE_F) || 0,
-            row.RESULTDESC || "-",
-            row.RCODE ?? "-",
+            formatDateTime(row.created_at),
           ]),
           [],
           // Matches the cards: they count successful transfers only.
-          ["", "ໂອນສຳເລັດ", `${ok.length} ຄັ້ງ`, sum(ok)],
-          ...(failed.length > 0 ? [["", "ໂອນບໍ່ສຳເລັດ", `${failed.length} ຄັ້ງ`, sum(failed)]] : []),
+          [`ໂອນສຳເລັດ ${ok.length} ຄັ້ງ`, sum(ok)],
+          ...(failed.length > 0 ? [[`ໂອນບໍ່ສຳເລັດ ${failed.length} ຄັ້ງ`, sum(failed)]] : []),
         ],
       });
     } catch (error) {
