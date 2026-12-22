@@ -11,6 +11,11 @@ export default defineConfig({
         target: 'http://172.28.14.195:3100',
         changeOrigin: true,
       },
+      // SMS import API (send SMS page). `vite preview` (pm2) uses this proxy too.
+      '/api/sms': {
+        target: 'http://192.168.43.139:9000',
+        changeOrigin: true,
+      },
     },
   },
 })

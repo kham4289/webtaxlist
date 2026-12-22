@@ -16,6 +16,7 @@ import GetBysun from "./pages/allTaxList/GetBysun";
 import Get_cbs from "./pages/CBS/get_cbs";
 import Report from "./pages/salesListing/";
 import EzappHistory from "./pages/ezappHistory";
+import SendSms from "./pages/sendSms";
 
 function App() {
   return (
@@ -35,6 +36,7 @@ function App() {
             <Route path={`${route.GET_CBS}`} element={<Get_cbs/>} />
             <Route path={route.SALES_LISTING_REPORT} element={<Report />} />
             <Route path={route.EZAPP_HISTORY} element={<EzappHistory />} />
+            <Route path={route.SEND_SMS} element={<SendSms />} />
           </Route>
         </Routes>
       </BrowserRouter>

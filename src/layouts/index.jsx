@@ -176,7 +176,16 @@ export default function TopBar() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  ກວດສອບເງິນ mastersim ຂອງທະນາຄານ
+                  ກວດເງິນ mastersim ຂອງbank
+                </Button>
+                <Button
+                  color="inherit"
+                  sx={{ ...btn }}
+                  onClick={() => {
+                    navigate(route.SEND_SMS);
+                  }}
+                >
+                  ສົ່ງ sms
                 </Button>
               </Box>
               {/* <Button color="inherit">Login</Button> */}

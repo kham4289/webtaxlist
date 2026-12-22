@@ -17,6 +17,7 @@ export const route = {
   GET_CBS: "/cbs",
   SALES_LISTING_REPORT: "/salesListing/",
   EZAPP_HISTORY: "/ezappHistory",
+  SEND_SMS: "/sendSms",
 };
 
 export const EZAPP_MASTER_SIM = "2077882489";
