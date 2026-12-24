@@ -36,6 +36,7 @@ import { toast } from "react-toastify";
 import { color } from "../../constants";
 import {
   getLatestSms,
+  getSmsSummary,
   importSms,
   SMS_PAGE_SIZE,
   verifySms,
@@ -43,6 +44,7 @@ import {
 
 const STEPS = ["ອັບໂຫຼດໄຟລ໌", "ຢືນຢັນ OTP"];
 const SMS_LIST_KEY = ["sms", "list"];
+const SMS_SUMMARY_KEY = ["sms", "summary"];
 // The last sender number that passed the OTP, kept so the table survives a reload.
 const SENDER_STORAGE_KEY = "sendSms.sender";
 
@@ -181,9 +183,20 @@ function Card({ icon, title, subtitle, action, children, sx }) {
             {title}
           </Typography>
           {subtitle && (
-            <Typography variant="body2" color="text.secondary" noWrap>
+            <Box
+              sx={{
+                typography: "body2",
+                color: "text.secondary",
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                columnGap: 1,
+                rowGap: 0.5,
+                mt: 0.25,
+              }}
+            >
               {subtitle}
-            </Typography>
+            </Box>
           )}
         </Box>
         {action}
@@ -324,6 +337,7 @@ function SendCard({ onVerified }) {
       // Show this sender's SMS in the table, reloaded even if it was already the one shown.
       onVerified(msisdn);
       queryClient.invalidateQueries({ queryKey: [...SMS_LIST_KEY, msisdn] });
+      queryClient.invalidateQueries({ queryKey: SMS_SUMMARY_KEY });
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -432,6 +446,40 @@ function MessageRow({ children }) {
   );
 }
 
+const PILL_TONES = {
+  total: { bg: "#EEF0F2", fg: INK, dot: "#607D8B" },
+  sent: { bg: "#E8F5E9", fg: "#1B5E20", dot: "#2E7D32" },
+  pending: { bg: "#FFF3E0", fg: "#8A4500", dot: "#EF6C00" },
+};
+
+// Small rounded count, e.g. "ຈໍານວນລາຍການທີ່ສົ່ງສໍາເລັດ 1".
+function CountPill({ tone, label, value }) {
+  const t = PILL_TONES[tone];
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 0.75,
+        px: 1.1,
+        py: 0.2,
+        borderRadius: 999,
+        backgroundColor: t.bg,
+        color: t.fg,
+        fontSize: 13,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Box component="span" sx={{ width: 7, height: 7, borderRadius: "50%", backgroundColor: t.dot }} />
+      {label}
+      <Box component="span" sx={{ fontWeight: 700 }}>
+        {formatCount(value)}
+      </Box>
+    </Box>
+  );
+}
+
 // The latest SMS of one sender number, 15 a page. Empty until a sender has passed the OTP.
 function SmsTable({ shortcode }) {
   const [page, setPage] = useState(1);
@@ -443,6 +491,19 @@ function SmsTable({ shortcode }) {
     keepPreviousData: true, // keep the current page on screen while the next one loads
     retry: 1,
   });
+
+  const summaryQuery = useQuery({
+    queryKey: [...SMS_SUMMARY_KEY, shortcode],
+    queryFn: () => getSmsSummary(shortcode),
+    enabled: Boolean(shortcode),
+    retry: 1,
+  });
+  const summary = summaryQuery.data;
+  const refreshing = query.isFetching || summaryQuery.isFetching;
+  const refresh = () => {
+    query.refetch();
+    summaryQuery.refetch();
+  };
 
   const total = query.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / SMS_PAGE_SIZE));
@@ -548,14 +609,28 @@ function SmsTable({ shortcode }) {
       icon={<ListAltOutlinedIcon />}
       title="ລາຍການ SMS ລ່າສຸດ"
       subtitle={
-        shortcode
-          ? `ເບີຜູ້ສົ່ງ ${shortcode}${total > 0 ? ` · ທັງໝົດ ${formatCount(total)} ລາຍການ` : ""}`
-          : "ຍັງບໍ່ໄດ້ຢືນຢັນເບີຜູ້ສົ່ງ"
+        shortcode ? (
+          <>
+            <span>
+              ເບີຜູ້ສົ່ງ {shortcode}
+              {total > 0 && ` · ສົ່ງຮອບນີ້ ${formatCount(total)} ລາຍການ`}
+            </span>
+            {summary && (
+              <>
+                <CountPill tone="total" label="ຈໍານວນທັງໝົດ" value={summary.total} />
+                <CountPill tone="sent" label="ຈໍານວນລາຍການທີ່ສົ່ງສໍາເລັດ" value={summary.sent} />
+                <CountPill tone="pending" label="ຈໍານວນລາຍການທີ່ຍັງບໍ່ທັນສົ່ງ" value={summary.unsent} />
+              </>
+            )}
+          </>
+        ) : (
+          "ຍັງບໍ່ໄດ້ຢືນຢັນເບີຜູ້ສົ່ງ"
+        )
       }
       action={
         <Tooltip title="ໂຫຼດໃໝ່">
           <span>
-            <IconButton onClick={() => query.refetch()} disabled={!shortcode || query.isFetching}>
+            <IconButton onClick={refresh} disabled={!shortcode || refreshing}>
               <RefreshRoundedIcon />
             </IconButton>
           </span>

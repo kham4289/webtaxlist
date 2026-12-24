@@ -13,8 +13,15 @@ export default defineConfig({
       },
       // SMS import API (send SMS page). `vite preview` (pm2) uses this proxy too.
       '/api/sms': {
-        target: 'http://192.168.43.139:9000',
+        target: 'http://172.28.14.31:9000',
         changeOrigin: true,
+      },
+      // Master SIM credit of each bank (PHP API, no CORS headers):
+      // /api/mastersim/checkmaster_credit.php -> http://10.30.6.94:7878/provitioning/checkmaster_credit.php
+      '/api/mastersim': {
+        target: 'http://10.30.6.94:7878',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/mastersim/, '/provitioning'),
       },
     },
   },

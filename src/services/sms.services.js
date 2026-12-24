@@ -40,3 +40,16 @@ export const getLatestSms = async (shortcode, page) => {
   if (Number.isFinite(total)) return { rows, total, paged: true };
   return { rows, total: rows.length, paged: false };
 };
+
+// How many SMS there are in all, sent and not sent yet.
+// The API answers { data: { total, sent, unsent } }.
+// shortcode is sent for when the API filters by sender: today it ignores it and counts every sender.
+export const getSmsSummary = async (shortcode) => {
+  const res = await sms.get("/summary", { params: { shortcode } });
+  const data = res.data?.data ?? {};
+  return {
+    total: Number(data.total) || 0,
+    sent: Number(data.sent) || 0,
+    unsent: Number(data.unsent) || 0,
+  };
+};

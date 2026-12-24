@@ -17,6 +17,7 @@ import Get_cbs from "./pages/CBS/get_cbs";
 import Report from "./pages/salesListing/";
 import EzappHistory from "./pages/ezappHistory";
 import SendSms from "./pages/sendSms";
+import MastersimCredit from "./pages/mastersimCredit";
 
 function App() {
   return (
@@ -37,6 +38,7 @@ function App() {
             <Route path={route.SALES_LISTING_REPORT} element={<Report />} />
             <Route path={route.EZAPP_HISTORY} element={<EzappHistory />} />
             <Route path={route.SEND_SMS} element={<SendSms />} />
+            <Route path={route.MASTERSIM_CREDIT} element={<MastersimCredit />} />
           </Route>
         </Routes>
       </BrowserRouter>
